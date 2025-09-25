@@ -1,0 +1,46 @@
+name: Auto Merge Publish
+
+on:
+  push:
+    branches:
+      - publish-temp
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch publish-temp branch
+        run: git fetch origin publish-temp:publish-temp
+
+      - name: Try to merge publish-temp into main
+        id: try_merge
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff publish-temp
+
+      - name: Push merged main (if merge succeeded)
+        if: ${{ success() }}
+        run: git push origin main
+
+      - name: Create Pull Request if merge failed (conflict)
+        if: ${{ failure() }}
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          title: "Manual merge required: publish-temp → main"
+          body: |
+            Automatic merge of 'publish-temp' into 'main' failed.
+            Please resolve the conflicts in this pull request.
+          head: publish-temp
+          base: main
